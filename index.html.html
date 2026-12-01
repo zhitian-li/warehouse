@@ -1,0 +1,626 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>出库人员需求计算器 · Outbound Staffing Calculator</title>
+  <style>
+    :root {
+      font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+      color: #14253a;
+      background: #f2f5f9;
+      --secondary: #51647c;
+      --border: #e1e8f0;
+      --blue: #2358bd;
+      --forecast: #eaf2ff;
+      --total: #e1f4ed;
+      --error: #a02534;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: default; opacity: .55; }
+    :focus-visible { outline: 2px solid #3170df; outline-offset: 2px; }
+    [hidden] { display: none !important; }
+    .frame { width: min(100% - 64px, 1440px); margin-inline: auto; }
+    .english { display: block; color: var(--secondary); font-size: .75rem; font-weight: 500; line-height: 1.25; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .masthead { background: #142943; color: #fff; border-bottom: 4px solid #70a7fd; }
+    .masthead .frame { min-height: 122px; display: flex; justify-content: space-between; align-items: center; gap: 20px; padding-block: 23px; }
+    h1, h2, h3, p { margin: 0; }
+    h1 { font-size: clamp(1.48rem, 3vw, 2rem); line-height: 1.2; letter-spacing: .03em; }
+    .masthead h1 .english { font-size: .95rem; color: #c7d9f3; margin-top: 6px; letter-spacing: .025em; }
+    .masthead-actions, .backup-actions { display: flex; align-items: center; gap: 9px; }
+    .masthead-actions { gap: 18px; flex-wrap: wrap; justify-content: flex-end; }
+    .storage { display: flex; align-items: center; gap: 8px; color: #e1ecfb; font-size: .8rem; }
+    .storage .english { color: #bdcfea; font-size: .7rem; }
+    .storage-dot { width: 7px; height: 7px; background: #74e0b8; border-radius: 50%; flex: none; }
+    .storage[data-error="true"] .storage-dot { background: #ffb782; }
+    .utility { background: #213956; color: #fff; border: 1px solid #536984; border-radius: 8px; padding: 7px 12px; font-size: .8rem; }
+    .utility:hover { background: #2b4a70; }
+    .utility .english { color: #ccddf4; font-size: .68rem; }
+    main { padding-block: 24px 44px; }
+    .panel { background: #fff; border: 1px solid #dde6ef; border-radius: 15px; box-shadow: 0 3px 12px #213b5d0a; }
+    .notice { margin-bottom: 12px; border: 1px solid #c8daef; background: #edf5ff; border-radius: 9px; padding: 10px 14px; font-size: .85rem; }
+    .notice[data-error="true"] { background: #fff0f1; border-color: #efc7cc; color: var(--error); }
+    .planner-header { display: flex; align-items: center; justify-content: space-between; gap: 14px 22px; padding: 17px 20px; flex-wrap: wrap; }
+    h2 { font-size: 1.13rem; line-height: 1.25; }
+    h2 .english, h3 .english { margin-top: 4px; }
+    .controls { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 19px; }
+    .start-label { display: flex; align-items: center; gap: 10px; font-size: .83rem; font-weight: 650; }
+    .start-label .english { font-size: .69rem; }
+    #start-date { width: 150px; min-height: 40px; color: #14253a; background: #fff; border: 1px solid #bccbdd; border-radius: 8px; padding: 6px 9px; font-size: .87rem; }
+    .period { display: flex; gap: 2px; padding: 3px; background: #eef3f9; border: 1px solid #e1e8f1; border-radius: 9px; }
+    .period button { border: 1px solid transparent; background: transparent; color: #3f5776; padding: 6px 10px; border-radius: 6px; font-size: .8rem; font-weight: 650; white-space: nowrap; }
+    .period button[aria-pressed="true"] { background: #fff; border-color: #d5e0ef; color: #164eaf; box-shadow: 0 1px 3px #203c6414; }
+    .period button span { font-size: .69rem; }
+    .table-scroll { overflow-x: auto; border-block: 1px solid var(--border); scrollbar-color: #aabbd1 #edf2f8; }
+    .table-scroll:focus-visible { outline-offset: -2px; }
+    table { width: 100%; min-width: calc(var(--label-width) + var(--days) * 108px); table-layout: fixed; border-collapse: separate; border-spacing: 0; --label-width: 222px; font-variant-numeric: tabular-nums; }
+    .label-column { width: var(--label-width); }
+    th, td { border-bottom: 1px solid var(--border); }
+    th + th, td { border-left: 1px solid var(--border); }
+    thead th { background: #f4f7fb; height: 59px; font-size: .84rem; }
+    thead th .day-number { display: block; color: #152c48; font-size: 1.1rem; line-height: 1.2; }
+    thead th .weekday { display: block; color: #526784; font-size: .7rem; margin-top: 3px; font-weight: 500; }
+    thead .weekend { background: #eaf0f8; }
+    .label-cell { position: sticky; left: 0; z-index: 1; padding: 6px 10px 6px 20px; text-align: left; box-shadow: 1px 0 0 var(--border); border-left: 0; font-size: .84rem; }
+    .label-cell .english { margin-top: 2px; font-size: .68rem; }
+    .forecast-row > * { background: var(--forecast); padding-block: 9px; }
+    .forecast-input { display: block; width: calc(100% - 18px); min-height: 36px; margin-inline: auto; border: 1px solid #a8bfe4; border-radius: 7px; background: #fff; text-align: center; color: #15376e; font-size: .94rem; font-weight: 680; padding: 4px 5px; }
+    .forecast-input::placeholder { color: #6f8198; opacity: 1; font-weight: 400; }
+    .forecast-row .label-cell { color: #184eaa; }
+    .results tr > * { background: #fff; height: 40px; }
+    .results tr:nth-child(even) > * { background: #f7f9fc; }
+    .results .role-separator > * { border-top: 2px solid #e0e8f1; }
+    .result { text-align: center; padding: 5px 4px; font-size: .94rem; font-weight: 650; overflow-wrap: anywhere; }
+    .result[data-empty="true"] { color: #77879c; font-weight: 400; }
+    .total-row > * { height: 53px; background: var(--total); color: #0d5941; border-bottom: 0; border-color: #cce8db; }
+    .total-row .result { font-size: 1.2rem; font-weight: 750; }
+    .total-row .english { color: #376e5e; }
+    .planner-footer { display: flex; flex-wrap: wrap; gap: 7px 16px; align-items: center; justify-content: space-between; min-height: 46px; padding: 9px 20px; font-size: .79rem; color: var(--secondary); }
+    .planner-footer span[lang="en"] { margin-left: .35em; }
+    #schedule-warning { color: var(--error); }
+    .range { white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .settings { margin-top: 16px; padding: 17px 20px 20px; }
+    .settings-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .reset { border: 1px solid #cdd9e9; color: #36547c; background: #fff; border-radius: 8px; font-size: .78rem; padding: 6px 11px; }
+    .reset:hover { background: #eef4fe; }
+    .settings-grid { margin-top: 14px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+    .setting-group { min-width: 0; padding: 13px; border: 1px solid var(--border); border-radius: 10px; background: #f7f9fc; }
+    h3 { font-size: .92rem; line-height: 1.2; }
+    .fields { margin-top: 7px; }
+    .parameter { display: grid; grid-template-columns: minmax(0, 1fr) minmax(92px, auto); align-items: center; gap: 5px 8px; padding-block: 6px; border-bottom: 1px solid #e0e7f0; }
+    .parameter:last-child { border-bottom: 0; }
+    .parameter-name { font-size: .8rem; font-weight: 630; line-height: 1.2; }
+    .parameter-name .english { font-size: .68rem; margin-top: 2px; }
+    .parameter-control { display: flex; align-items: center; gap: 6px; }
+    .parameter-input { width: 64px; min-height: 33px; border: 1px solid #bccbdd; border-radius: 6px; padding: 3px 5px; text-align: center; color: #14253a; background: #fff; font-variant-numeric: tabular-nums; }
+    .unit { min-width: 30px; color: var(--secondary); font-size: .69rem; white-space: nowrap; }
+    .unit .english { font-size: .64rem; }
+    .field-note { margin: 7px 0 2px; color: var(--secondary); font-size: .77rem; line-height: 1.4; }
+    .field-note .english { margin-top: 3px; font-size: .69rem; }
+    input[aria-invalid="true"] { border-color: #bc4453; background: #fff2f3; }
+    .field-error { grid-column: 1 / -1; color: var(--error); font-size: .7rem; }
+    .field-error .english { color: inherit; font-size: inherit; }
+    .rules { margin-top: 16px; padding: 12px 20px; font-size: .85rem; }
+    summary { cursor: pointer; font-weight: 650; }
+    summary span[lang="en"] { color: var(--secondary); font-size: .75rem; font-weight: 500; margin-left: .35em; }
+    .rules ul { padding-left: 1.35em; margin: 10px 0 4px; }
+    .rules li { margin-block: 8px; line-height: 1.45; }
+    .rules li .english { margin-top: 2px; line-height: 1.35; }
+
+    @media (max-width: 1000px) {
+      .frame { width: calc(100% - 36px); }
+      .settings-grid { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 650px) {
+      .frame { width: calc(100% - 24px); }
+      .masthead .frame { align-items: flex-start; flex-direction: column; gap: 14px; padding-block: 17px; }
+      .masthead-actions { justify-content: flex-start; gap: 12px; }
+      main { padding-top: 14px; }
+      .planner-header, .settings, .rules { padding-inline: 12px; }
+      .controls { gap: 8px 13px; }
+      table { --label-width: 145px; }
+      .label-cell { padding-inline: 10px 6px; }
+      .label-cell .english { font-size: .65rem; }
+      .planner-footer { padding-inline: 12px; }
+      .settings-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="masthead">
+    <div class="frame">
+      <h1>出库人员需求计算器 <span class="english" lang="en">Outbound Staffing Calculator</span></h1>
+      <div class="masthead-actions">
+        <div class="storage" id="storage-status" role="status">
+          <span class="storage-dot" aria-hidden="true"></span>
+          <div><span id="storage-zh">本地自动保存</span><span class="english" id="storage-en" lang="en">Local autosave</span></div>
+        </div>
+        <div class="backup-actions">
+          <button type="button" class="utility" id="export">导出备份 <span class="english" lang="en">Export backup</span></button>
+          <button type="button" class="utility" id="import">导入备份 <span class="english" lang="en">Import backup</span></button>
+          <input type="file" id="backup-file" accept=".json,application/json" hidden>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="frame">
+    <div class="notice" id="backup-notice" role="status" hidden><span id="backup-zh"></span><span class="english" id="backup-en" lang="en"></span></div>
+    <section class="panel" aria-labelledby="planner-title">
+      <div class="planner-header">
+        <h2 id="planner-title">每日人员需求 <span class="english" lang="en">Daily staffing needs</span></h2>
+        <div class="controls">
+          <label class="start-label" for="start-date">
+            <span>起始日期 <span class="english" lang="en">Start date</span></span>
+            <input type="date" id="start-date" min="0001-01-01" max="9999-12-18" aria-describedby="schedule-warning">
+          </label>
+          <div class="period" role="group" aria-label="周期 / Planning horizon">
+            <button type="button" aria-pressed="true" data-days="7">1 周 <span lang="en">1 week</span></button>
+            <button type="button" aria-pressed="false" data-days="14">2 周 <span lang="en">2 weeks</span></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="table-scroll" id="calendar-scroll" tabindex="0" role="region" aria-label="横向日历 / Scrollable daily calendar">
+        <table id="calendar" style="--days: 7">
+          <caption class="sr-only">每日出库预测及所需人数 / Daily outbound forecasts and required staff</caption>
+          <colgroup><col class="label-column"><col id="date-columns" span="7"></colgroup>
+          <thead id="calendar-head"></thead>
+          <tbody id="forecast"></tbody>
+          <tbody class="results" id="results"></tbody>
+          <tfoot id="totals"></tfoot>
+        </table>
+      </div>
+      <div class="planner-footer">
+        <p id="schedule-hint">填写每日整数件量，横向滑动查看其余日期。 <span lang="en">Enter whole units. Scroll for more dates.</span></p>
+        <p id="schedule-warning" role="status" hidden></p>
+        <p class="range" id="date-range"></p>
+      </div>
+    </section>
+
+    <section class="panel settings" aria-labelledby="settings-title">
+      <div class="settings-heading">
+        <h2 id="settings-title">计算参数 <span class="english" lang="en">Calculation settings</span></h2>
+        <button type="button" class="reset" id="reset-settings">恢复默认参数 <span class="english" lang="en">Reset settings</span></button>
+      </div>
+      <div class="settings-grid">
+        <section class="setting-group" aria-labelledby="shares-title">
+          <h3 id="shares-title">订单件量占比 <span class="english" lang="en">Order mix by units</span></h3>
+          <div class="fields" id="share-fields"></div>
+          <p class="field-note">两个占比均以总件量为分母。多品订单归入普通订单。<span class="english" lang="en">Both shares use total outbound units. Multi-item orders are part of standard orders.</span></p>
+        </section>
+        <section class="setting-group" aria-labelledby="rates-title">
+          <h3 id="rates-title">操作效率 <span class="english" lang="en">Productivity</span></h3>
+          <div class="fields" id="rate-fields"></div>
+        </section>
+        <section class="setting-group" aria-labelledby="hours-title">
+          <h3 id="hours-title">每人每日工时 <span class="english" lang="en">Hours per person per day</span></h3>
+          <div class="fields" id="hour-fields"></div>
+        </section>
+      </div>
+    </section>
+
+    <details class="panel rules">
+      <summary>计算口径 <span lang="en">Calculation rules</span></summary>
+      <ul>
+        <li>Top Selling 件量＝总件量 × Top Selling 占比。普通件量＝总件量 − Top Selling 件量。多品件量＝总件量 × 多品占比。件量按比例估算，直接用于人数计算。<span class="english" lang="en">Top Selling units equal total units times the Top Selling share. Standard units are the remaining units. Multi-item units equal total units times the multi-item share. These estimates go directly into the staffing calculations.</span></li>
+        <li>拣货、渠道分拣与组大包、装车发运均按总件量计算。Rebin 按多品件量计算，两个打包岗位分别按普通件量和 Top Selling 件量计算。各岗位人数＝对应件量 ÷（每小时效率 × 每人每日工时），向上取整。<span class="english" lang="en">Picking, channel sorting and bulk packing, and loading use total units. Rebin uses multi-item units. The two packing roles use standard and Top Selling units respectively. For each role, divide its units by hourly productivity times daily hours, then round up.</span></li>
+        <li>补货和补料分别按总件量除以 2,500 和 10,000，向下取整。组长人数按前八个岗位的总人数除以 12，向上取整。总需求包含组长。<span class="english" lang="en">Divide total units by 2,500 for replenishment and by 10,000 for supply replenishment, rounding down. Divide the sum of the eight worker roles by 12 and round up for team leaders. Total staffing includes team leaders.</span></li>
+        <li>参数应用于所有日期。件量留空时以「—」显示，输入 0 时按零需求计算。默认展示本周周一开始的 7 天。<span class="english" lang="en">Settings apply across dates. Blank forecasts show a dash. A forecast of zero yields zero staffing. The initial view starts on Monday of the current week.</span></li>
+        <li>预测按日期保存在当前浏览器中。更换浏览器、移动文件或清除浏览数据前，可导出 JSON 备份。导入备份会替换当前计划和参数。<span class="english" lang="en">Forecasts are stored by date in this browser. Export a JSON backup before moving the file, switching browsers, or clearing browser data. Importing a backup replaces the current plan and settings.</span></li>
+      </ul>
+    </details>
+  </main>
+
+  <script>
+    'use strict';
+
+    const STORAGE_KEY = 'outbound-staffing-calculator.v1';
+    const LAST_START = '9999-12-18';
+    const SHARE_SCALE = 10000n;
+    const CAPACITY_SCALE = 10000n;
+    const digits = /^\d+$/;
+    const decimal = /^\d+(?:\.\d{1,2})?$/;
+    const weekdayZh = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+    const weekdayEn = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const formatter = new Intl.NumberFormat('en-US');
+
+    const operations = [
+      { id: 'pick', zh: '拣货组', en: 'Picking', rate: '85', hours: '8', volume: 'all' },
+      { id: 'rebin', zh: '多品订单播种', en: 'Multi-item rebin', rate: '200', hours: '6', volume: 'multi' },
+      { id: 'standard', zh: '普通订单打包', en: 'Standard packing', rate: '55', hours: '8', volume: 'standard' },
+      { id: 'top', zh: 'Top Selling 打包', en: 'Top Selling packing', rate: '90', hours: '6', volume: 'top' },
+      { id: 'sort', zh: '渠道分拣与组大包', en: 'Channel sorting & bulk packing', rate: '300', hours: '8', volume: 'all' },
+      { id: 'load', zh: '装车发运', en: 'Loading & dispatch', rate: '800', hours: '8', volume: 'all' }
+    ];
+    const roles = [
+      ...operations,
+      { id: 'replenishment', zh: '补货组', en: 'Inventory replenishment', separator: true },
+      { id: 'supplies', zh: '补料组', en: 'Supply replenishment' },
+      { id: 'leaders', zh: '组长', en: 'Team leaders', separator: true }
+    ];
+    const fields = [
+      { id: 'topShare', group: 'share', zh: 'Top Selling 订单占比', en: 'Top Selling share', initial: '19', max: '100' },
+      { id: 'multiShare', group: 'share', zh: '多品订单占比', en: 'Multi-item share', initial: '19', max: '100' },
+      ...operations.map(role => ({ ...role, id: `${role.id}Rate`, group: 'rate', initial: role.rate })),
+      ...operations.map(role => ({ ...role, id: `${role.id}Hours`, group: 'hour', initial: role.hours, max: role.hours }))
+    ];
+    const defaults = Object.fromEntries(fields.map(field => [field.id, field.initial]));
+
+    const byId = id => document.getElementById(id);
+    const startInput = byId('start-date');
+    const periodButtons = [...document.querySelectorAll('[data-days]')];
+    const scheduleWarning = byId('schedule-warning');
+    const backupInput = byId('backup-file');
+    const parameterControls = new Map();
+    let columns = [];
+    let settingsDraft;
+    let dateError = false;
+
+    function node(tag, className, text) {
+      const element = document.createElement(tag);
+      if (className) element.className = className;
+      if (text !== undefined) element.textContent = text;
+      return element;
+    }
+
+    function bilingual(element, zh, en) {
+      const translation = node('span', 'english', en);
+      translation.lang = 'en';
+      element.replaceChildren(document.createTextNode(zh), translation);
+      return element;
+    }
+
+    function isoDate(date) {
+      return date.toISOString().slice(0, 10);
+    }
+
+    function validDate(value) {
+      if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value < '0001-01-01') return false;
+      const date = new Date(`${value}T00:00:00Z`);
+      return !Number.isNaN(date.getTime()) && isoDate(date) === value;
+    }
+
+    function addDays(date, days) {
+      const next = new Date(`${date}T00:00:00Z`);
+      next.setUTCDate(next.getUTCDate() + days);
+      return next;
+    }
+
+    function currentMonday() {
+      const now = new Date();
+      const localDate = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
+      return isoDate(addDays(localDate, -((now.getDay() + 6) % 7)));
+    }
+
+    // Hundredths preserve exact results when fractional capacity lands on a rounding boundary.
+    function hundredths(value) {
+      const [whole, fraction = ''] = value.split('.');
+      return BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0'));
+    }
+
+    function validateSettings(settings) {
+      const errors = new Map();
+      for (const field of fields) {
+        const raw = settings[field.id];
+        if (typeof raw !== 'string' || !decimal.test(raw)) {
+          errors.set(field.id, ['请输入数字，最多两位小数。', 'Enter a number with up to two decimal places.']);
+          continue;
+        }
+        const value = hundredths(raw);
+        if (field.group !== 'share' && value === 0n) {
+          errors.set(field.id, ['请输入大于 0 的数字。', 'Enter a number greater than zero.']);
+        } else if (field.max && value > hundredths(field.max)) {
+          const unit = field.group === 'share' ? '%' : ' h';
+          errors.set(field.id, [`上限为 ${field.max}${unit}。`, `Maximum ${field.max}${unit}.`]);
+        }
+      }
+      if (!errors.has('topShare') && !errors.has('multiShare') &&
+          hundredths(settings.topShare) + hundredths(settings.multiShare) > SHARE_SCALE) {
+        const message = ['两项占比之和最多为 100%。', 'The two shares may total up to 100%.'];
+        errors.set('topShare', message);
+        errors.set('multiShare', message);
+      }
+      return errors;
+    }
+
+    function roundUp(numerator, denominator) {
+      return (numerator + denominator - 1n) / denominator;
+    }
+
+    function calculate(units, settings) {
+      const top = hundredths(settings.topShare);
+      const shares = { all: SHARE_SCALE, top, standard: SHARE_SCALE - top, multi: hundredths(settings.multiShare) };
+      const counts = {};
+      for (const role of operations) {
+        const capacity = hundredths(settings[`${role.id}Rate`]) * hundredths(settings[`${role.id}Hours`]);
+        counts[role.id] = roundUp(units * shares[role.volume] * CAPACITY_SCALE, SHARE_SCALE * capacity);
+      }
+      counts.replenishment = units / 2500n;
+      counts.supplies = units / 10000n;
+      const workers = Object.values(counts).reduce((sum, count) => sum + count, 0n);
+      counts.leaders = roundUp(workers, 12n);
+      counts.total = workers + counts.leaders;
+      return counts;
+    }
+
+    function validatedBackup(candidate) {
+      if (!candidate || candidate.version !== 1 || !validDate(candidate.start) || candidate.start > LAST_START ||
+          ![7, 14].includes(candidate.days) || !candidate.settings || !candidate.forecasts ||
+          typeof candidate.forecasts !== 'object' || Array.isArray(candidate.forecasts) ||
+          validateSettings(candidate.settings).size) throw new Error('Invalid backup');
+
+      const forecasts = Object.create(null);
+      for (const [date, volume] of Object.entries(candidate.forecasts)) {
+        if (!validDate(date) || typeof volume !== 'string' || !digits.test(volume)) throw new Error('Invalid forecast');
+        forecasts[date] = volume;
+      }
+      const settings = Object.fromEntries(fields.map(({ id }) => [id, candidate.settings[id]]));
+      return { version: 1, start: candidate.start, days: candidate.days, settings, forecasts };
+    }
+
+    function readStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw !== null) return validatedBackup(JSON.parse(raw));
+      } catch {
+        // A blocked browser or damaged record can still start a fresh offline plan.
+      }
+      return { version: 1, start: currentMonday(), days: 7, settings: { ...defaults }, forecasts: Object.create(null) };
+    }
+
+    let state = readStorage();
+
+    function setStorageStatus(available) {
+      byId('storage-status').dataset.error = String(!available);
+      byId('storage-zh').textContent = available ? '本地自动保存' : '请手动导出备份';
+      byId('storage-en').textContent = available ? 'Local autosave' : 'Autosave unavailable · export a backup';
+    }
+
+    function persist() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        setStorageStatus(true);
+      } catch {
+        setStorageStatus(false);
+      }
+    }
+
+    function showBackupNotice(zh, en, failed = false) {
+      const notice = byId('backup-notice');
+      byId('backup-zh').textContent = zh;
+      byId('backup-en').textContent = en;
+      notice.dataset.error = String(failed);
+      notice.hidden = false;
+    }
+
+    function makeParameter(field) {
+      const row = node('div', 'parameter');
+      const label = bilingual(node('label', 'parameter-name'), field.zh, field.en);
+      const control = node('div', 'parameter-control');
+      const input = node('input', 'parameter-input');
+      const unit = node('span', 'unit');
+      const error = node('div', 'field-error');
+      input.id = `setting-${field.id}`;
+      input.type = 'text';
+      input.inputMode = 'decimal';
+      input.autocomplete = 'off';
+      error.id = `${input.id}-error`;
+      unit.id = `${input.id}-unit`;
+      error.hidden = true;
+      input.setAttribute('aria-describedby', `${unit.id} ${error.id}`);
+      label.htmlFor = input.id;
+      if (field.group === 'share') unit.textContent = '%';
+      if (field.group === 'rate') bilingual(unit, '件/小时', 'units/hr');
+      if (field.group === 'hour') bilingual(unit, `≤ ${field.max} 小时`, `max ${field.max} hr`);
+      input.addEventListener('input', () => {
+        settingsDraft[field.id] = input.value;
+        if (updateResults().size === 0) {
+          state.settings = { ...settingsDraft };
+          persist();
+        }
+      });
+      control.append(input, unit);
+      row.append(label, control, error);
+      byId(`${field.group}-fields`).append(row);
+      parameterControls.set(field.id, { input, error });
+    }
+
+    function fillSettings() {
+      settingsDraft = { ...state.settings };
+      for (const [id, { input }] of parameterControls) input.value = settingsDraft[id];
+    }
+
+    function makeRow(zh, en, className) {
+      const row = node('tr', className);
+      const label = bilingual(node('th', 'label-cell'), zh, en);
+      label.scope = 'row';
+      row.append(label);
+      return row;
+    }
+
+    function renderCalendar() {
+      startInput.value = state.start;
+      startInput.removeAttribute('aria-invalid');
+      dateError = false;
+      for (const button of periodButtons) button.setAttribute('aria-pressed', String(Number(button.dataset.days) === state.days));
+      byId('calendar').style.setProperty('--days', state.days);
+      byId('date-columns').span = state.days;
+      const header = node('tr');
+      const corner = bilingual(node('th', 'label-cell'), '岗位 / 日期', 'Role / Date');
+      corner.scope = 'col';
+      header.append(corner);
+      const forecast = makeRow('出库预测件量', 'Outbound forecast (units)', 'forecast-row');
+      const workRows = roles.map(role => makeRow(role.zh, role.en, role.separator ? 'role-separator' : ''));
+      const total = makeRow('总需求人数', 'Total headcount', 'total-row');
+      const rowKeys = [...roles.map(role => role.id), 'total'];
+      columns = [];
+
+      for (let offset = 0; offset < state.days; offset++) {
+        const date = addDays(state.start, offset);
+        const dateKey = isoDate(date);
+        const weekday = date.getUTCDay();
+        const day = node('th', weekday === 0 || weekday === 6 ? 'weekend' : '');
+        const time = node('time', 'day-number', dateKey.slice(5).replace('-', '/'));
+        const subtitle = node('span', 'weekday', `${weekdayZh[weekday]} · `);
+        const english = node('span', '', weekdayEn[weekday]);
+        english.lang = 'en';
+        subtitle.append(english);
+        day.scope = 'col';
+        time.dateTime = dateKey;
+        day.append(time, subtitle);
+        header.append(day);
+
+        const forecastCell = node('td');
+        const input = node('input', 'forecast-input');
+        input.type = 'text';
+        input.inputMode = 'numeric';
+        input.pattern = '[0-9]*';
+        input.autocomplete = 'off';
+        input.placeholder = '—';
+        input.dataset.date = dateKey;
+        input.setAttribute('aria-label', `${dateKey} 出库预测件量 / Outbound forecast`);
+        input.setAttribute('aria-describedby', 'schedule-warning');
+        input.value = state.forecasts[dateKey] ?? '';
+        input.addEventListener('input', () => {
+          if (input.value === '') {
+            delete state.forecasts[dateKey];
+            persist();
+          } else if (digits.test(input.value)) {
+            state.forecasts[dateKey] = input.value;
+            persist();
+          }
+          updateResults();
+        });
+        forecastCell.append(input);
+        forecast.append(forecastCell);
+
+        const results = {};
+        [...workRows, total].forEach((row, index) => {
+          const cell = node('td', 'result');
+          cell.dataset.role = rowKeys[index];
+          row.append(cell);
+          results[rowKeys[index]] = cell;
+        });
+        columns.push({ input, results });
+      }
+      byId('calendar-head').replaceChildren(header);
+      byId('forecast').replaceChildren(forecast);
+      byId('results').replaceChildren(...workRows);
+      byId('totals').replaceChildren(total);
+      byId('date-range').textContent = `${state.start} — ${isoDate(addDays(state.start, state.days - 1))}`;
+      updateResults();
+    }
+
+    function updateResults() {
+      const errors = validateSettings(settingsDraft);
+      for (const [id, { input, error }] of parameterControls) {
+        const message = errors.get(id);
+        input.toggleAttribute('aria-invalid', Boolean(message));
+        if (message) {
+          input.setAttribute('aria-invalid', 'true');
+          bilingual(error, ...message);
+        }
+        error.hidden = !message;
+      }
+
+      let invalidForecast = false;
+      for (const { input, results } of columns) {
+        const isInteger = digits.test(input.value);
+        const invalid = input.value !== '' && !isInteger;
+        if (invalid) input.setAttribute('aria-invalid', 'true');
+        else input.removeAttribute('aria-invalid');
+        invalidForecast ||= invalid;
+        const counts = isInteger && errors.size === 0 ? calculate(BigInt(input.value), settingsDraft) : null;
+        for (const [id, cell] of Object.entries(results)) {
+          cell.dataset.empty = String(counts === null);
+          cell.textContent = counts ? formatter.format(counts[id]) : '—';
+        }
+      }
+
+      const messages = [];
+      if (dateError) messages.push('请选择有效的起始日期。 / Choose a valid start date.');
+      if (invalidForecast) messages.push('件量请输入非负整数。 / Enter whole units using digits 0–9.');
+      if (errors.size) messages.push('请修正下方的计算参数。 / Review the calculation settings below.');
+      scheduleWarning.hidden = messages.length === 0;
+      scheduleWarning.textContent = messages.join(' ');
+      return errors;
+    }
+
+    startInput.addEventListener('change', () => {
+      dateError = !validDate(startInput.value) || startInput.value > LAST_START;
+      if (dateError) {
+        startInput.setAttribute('aria-invalid', 'true');
+        updateResults();
+        return;
+      }
+      state.start = startInput.value;
+      byId('calendar-scroll').scrollLeft = 0;
+      renderCalendar();
+      persist();
+    });
+
+    for (const button of periodButtons) {
+      button.addEventListener('click', () => {
+        const days = Number(button.dataset.days);
+        if (state.days === days) return;
+        state.days = days;
+        renderCalendar();
+        persist();
+      });
+    }
+
+    byId('reset-settings').addEventListener('click', () => {
+      state.settings = { ...defaults };
+      fillSettings();
+      updateResults();
+      persist();
+    });
+
+    byId('export').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = node('a');
+      link.href = url;
+      link.download = `outbound-staffing-${state.start}.json`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      showBackupNotice('已生成当前有效数据的备份。', 'A backup of the current valid data has been created.');
+    });
+
+    byId('import').addEventListener('click', () => backupInput.click());
+    backupInput.addEventListener('change', async () => {
+      const file = backupInput.files[0];
+      backupInput.value = '';
+      if (!file) return;
+      let imported;
+      try {
+        imported = validatedBackup(JSON.parse(await file.text()));
+      } catch {
+        showBackupNotice('请选择由此计算器导出的有效 JSON 备份。', 'Choose a valid JSON backup exported from this calculator.', true);
+        return;
+      }
+      if (!window.confirm('导入将替换当前计划和参数。继续？\nImporting will replace the current plan and settings. Continue?')) return;
+      state = imported;
+      fillSettings();
+      byId('calendar-scroll').scrollLeft = 0;
+      renderCalendar();
+      persist();
+      showBackupNotice('备份已导入。', 'Backup imported.');
+    });
+
+    for (const field of fields) makeParameter(field);
+    fillSettings();
+    renderCalendar();
+    persist();
+  </script>
+</body>
+</html>
